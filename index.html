@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="pl" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Spider-Man: Brand New Day</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js do generowania muzyki w tle i efektów dźwiękowych -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Czcionka Inter oraz komiksowa Bangers -->
+    <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        comic: ['Bangers', 'cursive'],
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Zablokowanie zaznaczania tekstu i scrollowania na urządzeniach mobilnych */
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Stylizacja przycisków w klimacie gry */
+        .game-btn {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.3);
+        }
+        .game-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
+        }
+
+        /* Animacja pulsowania dla tytułu */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(-1deg); }
+            50% { transform: translateY(-8px) rotate(1deg); }
+        }
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans transition-colors duration-300 relative">
+
+    <!-- Pasek górny z wynikami i kontrolkami (poza obszarem interakcji) -->
+    <header class="absolute top-0 left-0 right-0 z-20 flex flex-wrap items-center justify-between p-3 sm:p-4 pointer-events-none">
+        <!-- Wynik i Rekord -->
+        <div class="flex items-center gap-3 pointer-events-auto">
+            <div class="bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-2 border-red-600 dark:border-red-500 rounded-xl px-4 py-1.5 shadow-lg">
+                <div class="text-[10px] uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400">Dystans</div>
+                <div id="scoreDisplay" class="font-comic text-2xl sm:text-3xl text-red-600 dark:text-red-500 tracking-wide leading-none">0 m</div>
+            </div>
+            <div class="bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-2 border-blue-600 dark:border-blue-500 rounded-xl px-3 py-1.5 shadow-lg hidden sm:block">
+                <div class="text-[10px] uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400">Rekord</div>
+                <div id="bestScoreDisplay" class="font-comic text-xl text-blue-600 dark:text-blue-400 tracking-wide leading-none">0 m</div>
+            </div>
+        </div>
+
+        <!-- Przyciski sterowania (Audio, Tryb ciemny, Info) -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <!-- Włącznik Muzyki -->
+            <button id="musicToggleBtn" title="Włącz/Wyłącz muzykę" class="game-btn p-2.5 sm:p-3 rounded-xl bg-white/90 dark:bg-slate-900/90 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-red-50 dark:hover:bg-slate-800 backdrop-blur-md">
+                <!-- Ikona nuty (SVG) -->
+                <svg id="musicIconOn" class="w-5 h-5 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"></path>
+                </svg>
+                <svg id="musicIconOff" class="w-5 h-5 text-slate-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path>
+                </svg>
+            </button>
+
+            <!-- Włącznik Efektów Dźwiękowych (SFX) -->
+            <button id="sfxToggleBtn" title="Włącz/Wyłącz efekty dźwiękowe" class="game-btn p-2.5 sm:p-3 rounded-xl bg-white/90 dark:bg-slate-900/90 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-red-50 dark:hover:bg-slate-800 backdrop-blur-md">
+                <svg id="sfxIconOn" class="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                </svg>
+                <svg id="sfxIconOff" class="w-5 h-5 text-slate-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"></path>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6M17 9l6 6"></path>
+                </svg>
+            </button>
+
+            <!-- Przełącznik Trybu Ciemnego -->
+            <button id="themeToggleBtn" title="Zmień motyw (Jasny / Ciemny)" class="game-btn p-2.5 sm:p-3 rounded-xl bg-white/90 dark:bg-slate-900/90 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-red-50 dark:hover:bg-slate-800 backdrop-blur-md">
+                <!-- Słońce (pokazuj w trybie ciemnym) -->
+                <svg id="sunIcon" class="w-5 h-5 text-amber-400 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                </svg>
+                <!-- Księżyc (pokazuj w trybie jasnym) -->
+                <svg id="moonIcon" class="w-5 h-5 text-slate-700 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Główne płótno gry (Canvas) -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Ekran Startowy (Overlay) -->
+    <div id="startScreen" class="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-sm p-4 text-center">
+        <div class="max-w-md w-full bg-white dark:bg-slate-900 border-4 border-red-600 rounded-3xl p-6 sm:p-8 shadow-2xl">
+            <div class="animate-float mb-4">
+                <span class="inline-block px-3 py-1 mb-2 text-xs font-bold tracking-widest text-white uppercase bg-blue-600 rounded-full">Web-Swinging Arcade</span>
+                <h1 class="font-comic text-5xl sm:text-6xl text-red-600 dark:text-red-500 drop-shadow-md leading-tight tracking-wider">
+                    SPIDER-MAN
+                </h1>
+                <h2 class="font-comic text-3xl sm:text-4xl text-slate-800 dark:text-slate-100 tracking-wide -mt-1">
+                    BRAND NEW DAY
+                </h2>
+            </div>
+
+            <p class="text-sm sm:text-base text-slate-600 dark:text-slate-300 mb-6 leading-relaxed">
+                Nowy dzień, nowe wyzwanie! Przytrzymaj <strong>Przycisk myszy</strong>, <strong>Spację</strong> lub <strong>Dotknij ekranu</strong>, aby wystrzelić pajęczynę i bujać się nad miastem. Zbieraj tokeny i nie spadnij!
+            </p>
+
+            <button id="startBtn" class="game-btn w-full py-4 rounded-2xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white font-comic text-3xl tracking-wider uppercase shadow-lg shadow-red-600/30 mb-5">
+                Zacznij Grę
+            </button>
+
+            <!-- Informacja o autorze -->
+            <div class="pt-4 border-t border-slate-200 dark:border-slate-800 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                Autor: <strong class="text-slate-800 dark:text-slate-200">Damian Kita</strong><br>
+                <a href="https://linktr.ee/kitadamian" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 mt-1 text-blue-600 dark:text-blue-400 hover:underline font-semibold">
+                    https://linktr.ee/kitadamian
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
+                    </svg>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ekran Końca Gry (Overlay) -->
+    <div id="gameOverScreen" class="absolute inset-0 z-30 hidden flex-col items-center justify-center bg-slate-900/70 dark:bg-slate-950/85 backdrop-blur-sm p-4 text-center">
+        <div class="max-w-sm w-full bg-white dark:bg-slate-900 border-4 border-blue-600 rounded-3xl p-6 sm:p-8 shadow-2xl">
+            <h2 class="font-comic text-5xl text-red-600 dark:text-red-500 mb-2 tracking-wide">KONIEC LOTU!</h2>
+            <p class="text-slate-500 dark:text-slate-400 text-sm mb-5">Pajęczyna się zerwała, ale bohater zawsze wstaje.</p>
+
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <div class="bg-slate-100 dark:bg-slate-800 rounded-2xl p-3">
+                    <div class="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Twój wynik</div>
+                    <div id="finalScore" class="font-comic text-3xl text-red-600 dark:text-red-400">0 m</div>
+                </div>
+                <div class="bg-slate-100 dark:bg-slate-800 rounded-2xl p-3">
+                    <div class="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Najlepszy</div>
+                    <div id="finalBestScore" class="font-comic text-3xl text-blue-600 dark:text-blue-400">0 m</div>
+                </div>
+            </div>
+
+            <button id="restartBtn" class="game-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white font-comic text-2xl tracking-wider uppercase shadow-lg shadow-blue-600/30 mb-4">
+                Zagraj Ponownie
+            </button>
+
+            <div class="text-xs text-slate-500 dark:text-slate-400">
+                Stworzone przez <strong class="text-slate-700 dark:text-slate-200">Damian Kita</strong> •
+                <a href="https://linktr.ee/kitadamian" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline">Linktree</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stopka z subtelnym podpisem autora w trakcie gry -->
+    <footer class="absolute bottom-2 left-0 right-0 z-10 text-center pointer-events-none">
+        <span class="text-[11px] font-medium px-3 py-1 rounded-full bg-white/60 dark:bg-slate-900/60 text-slate-600 dark:text-slate-400 backdrop-blur-sm pointer-events-auto">
+            Autor: <strong>Damian Kita</strong> | <a href="https://linktr.ee/kitadamian" target="_blank" rel="noopener noreferrer" class="underline hover:text-red-600 dark:hover:text-red-400">linktr.ee/kitadamian</a>
+        </span>
+    </footer>
+
+    <script>
+        /**
+         * ==========================================
+         * 1. SYSTEM AUDIO (Tone.js)
+         * Generowanie dynamicznej muzyki w tle i SFX
+         * ==========================================
+         */
+        let audioInitialized = false;
+        let musicEnabled = true;
+        let sfxEnabled = true;
+        let bgLoop = null;
+        let bassSynth = null;
+        let leadSynth = null;
+        let sfxSynth = null;
+        let noiseSynth = null;
+
+        async function initAudio() {
+            if (audioInitialized) return;
+            await Tone.start();
+
+            // Syntezator do efektów wystrzału pajęczyny (szum)
+            noiseSynth = new Tone.NoiseSynth({
+                noise: { type: 'white' },
+                envelope: { attack: 0.005, decay: 0.12, sustain: 0 }
+            }).toDestination();
+            noiseSynth.volume.value = -12;
+
+            // Syntezator do efektów dźwiękowych (punkty, przegrana)
+            sfxSynth = new Tone.Synth({
+                oscillator: { type: 'triangle' },
+                envelope: { attack: 0.01, decay: 0.15, sustain: 0, release: 0.1 }
+            }).toDestination();
+            sfxSynth.volume.value = -8;
+
+            // Bas do muzyki w tle
+            bassSynth = new Tone.MonoSynth({
+                oscillator: { type: 'sawtooth' },
+                filter: { Q: 2, type: 'lowpass', rolloff: -12 },
+                envelope: { attack: 0.02, decay: 0.2, sustain: 0.2, release: 0.2 }
+            }).toDestination();
+            bassSynth.volume.value = -18;
+
+            // Melodia w tle (heroiczny motyw)
+            leadSynth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: 'square' },
+                envelope: { attack: 0.02, decay: 0.15, sustain: 0.1, release: 0.4 }
+            }).toDestination();
+            leadSynth.volume.value = -22;
+
+            // Pętla muzyczna (130 BPM)
+            Tone.Transport.bpm.value = 130;
+            const bassLine = ['C2', 'C2', 'G2', 'C2', 'Ab1', 'Ab1', 'Bb1', 'Bb1'];
+            const melody = ['C4', null, 'Eb4', 'G4', 'Ab4', null, 'G4', 'F4'];
+            let step = 0;
+
+            bgLoop = new Tone.Loop((time) => {
+                if (musicEnabled && gameState === 'PLAYING') {
+                    const note = bassLine[step % bassLine.length];
+                    bassSynth.triggerAttackRelease(note, '8n', time);
+
+                    const mNote = melody[step % melody.length];
+                    if (mNote) {
+                        leadSynth.triggerAttackRelease(mNote, '8n', time);
+                    }
+                    step++;
+                }
+            }, '8n');
+
+            bgLoop.start(0);
+            Tone.Transport.start();
+            audioInitialized = true;
+        }
+
+        function playWebShootSfx() {
+            if (!sfxEnabled || !audioInitialized) return;
+            try {
+                noiseSynth.triggerAttackRelease('16n');
+                sfxSynth.triggerAttackRelease('C5', '32n');
+            } catch (e) {}
+        }
+
+        function playCoinSfx() {
+            if (!sfxEnabled || !audioInitialized) return;
+            try {
+                sfxSynth.triggerAttackRelease('E6', '16n');
+                setTimeout(() => sfxSynth.triggerAttackRelease('A6', '16n'), 60);
+            } catch (e) {}
+        }
+
+        function playGameOverSfx() {
+            if (!sfxEnabled || !audioInitialized) return;
+            try {
+                sfxSynth.triggerAttackRelease('G3', '8n');
+                setTimeout(() => sfxSynth.triggerAttackRelease('Eb3', '8n'), 120);
+                setTimeout(() => sfxSynth.triggerAttackRelease('C3', '4n'), 240);
+            } catch (e) {}
+        }
+
+        /**
+         * ==========================================
+         * 2. ZARZĄDZANIE INTERFEJSEM I MOTYWEM
+         * ==========================================
+         */
+        const htmlEl = document.documentElement;
+        const themeToggleBtn = document.getElementById('themeToggleBtn');
+        const musicToggleBtn = document.getElementById('musicToggleBtn');
+        const sfxToggleBtn = document.getElementById('sfxToggleBtn');
+        const musicIconOn = document.getElementById('musicIconOn');
+        const musicIconOff = document.getElementById('musicIconOff');
+        const sfxIconOn = document.getElementById('sfxIconOn');
+        const sfxIconOff = document.getElementById('sfxIconOff');
+
+        themeToggleBtn.addEventListener('click', () => {
+            htmlEl.classList.toggle('dark');
+        });
+
+        musicToggleBtn.addEventListener('click', async () => {
+            if (!audioInitialized) await initAudio();
+            musicEnabled = !musicEnabled;
+            musicIconOn.classList.toggle('hidden', !musicEnabled);
+            musicIconOff.classList.toggle('hidden', musicEnabled);
+        });
+
+        sfxToggleBtn.addEventListener('click', async () => {
+            if (!audioInitialized) await initAudio();
+            sfxEnabled = !sfxEnabled;
+            sfxIconOn.classList.toggle('hidden', !sfxEnabled);
+            sfxIconOff.classList.toggle('hidden', sfxEnabled);
+        });
+
+        /**
+         * ==========================================
+         * 3. SILNIK GRY (Canvas & Fizyka wahadła)
+         * ==========================================
+         */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const startBtn = document.getElementById('startBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const bestScoreDisplay = document.getElementById('bestScoreDisplay');
+        const finalScore = document.getElementById('finalScore');
+        const finalBestScore = document.getElementById('finalBestScore');
+
+        let width, height;
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Stan gry
+        let gameState = 'MENU'; // 'MENU', 'PLAYING', 'GAMEOVER'
+        let score = 0;
+        let bonusScore = 0;
+        let bestScore = parseInt(localStorage.getItem('spiderman_bnd_best') || '0', 10);
+        bestScoreDisplay.textContent = `${bestScore} m`;
+
+        let cameraX = 0;
+        const GRAVITY = 0.45;
+        let isHolding = false;
+
+        // Obiekt bohatera
+        const player = {
+            x: 100,
+            y: 200,
+            vx: 6,
+            vy: 0,
+            radius: 14,
+            angle: 0,
+            attachedNode: null,
+            ropeLength: 0,
+            trail: []
+        };
+
+        // Punkty zaczepienia pajęczyny, budynki w tle, tokeny
+        let nodes = [];
+        let buildings = [];
+        let tokens = [];
+        let particles = [];
+
+        function spawnBuilding(x) {
+            const bWidth = 70 + Math.random() * 110;
+            const bHeight = 140 + Math.random() * (height * 0.5);
+            const windows = [];
+            const cols = Math.floor(bWidth / 22);
+            const rows = Math.floor(bHeight / 28);
+            for (let r = 1; r < rows; r++) {
+                for (let c = 1; c < cols; c++) {
+                    if (Math.random() > 0.35) {
+                        windows.push({ cx: c * 20, cy: r * 24, lit: Math.random() > 0.4 });
+                    }
+                }
+            }
+            buildings.push({ x, width: bWidth, height: bHeight, windows });
+        }
+
+        function spawnNode(x) {
+            const y = 70 + Math.random() * (height * 0.32);
+            nodes.push({ x, y, radius: 7 });
+
+            // Szansa na token do zebrania między punktami
+            if (Math.random() > 0.3) {
+                tokens.push({
+                    x: x + 80 + Math.random() * 80,
+                    y: y + 80 + Math.random() * 120,
+                    collected: false,
+                    pulse: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        function createParticles(x, y, color, count = 10) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 6,
+                    vy: (Math.random() - 0.5) * 6,
+                    life: 1,
+                    color
+                });
+            }
+        }
+
+        function resetGame() {
+            player.x = 120;
+            player.y = height * 0.35;
+            player.vx = 7.5;
+            player.vy = -2;
+            player.attachedNode = null;
+            player.trail = [];
+            cameraX = 0;
+            score = 0;
+            bonusScore = 0;
+
+            nodes = [];
+            buildings = [];
+            tokens = [];
+            particles = [];
+
+            // Generowanie początkowego miasta
+            for (let x = 0; x < width + 800; x += 130) {
+                spawnBuilding(x);
+            }
+            for (let x = 220; x < width + 800; x += 210 + Math.random() * 70) {
+                spawnNode(x);
+            }
+        }
+
+        function attachWeb() {
+            if (gameState !== 'PLAYING') return;
+            // Znajdź najbliższy punkt zaczepienia przed graczem
+            let bestNode = null;
+            let bestDist = Infinity;
+            for (let node of nodes) {
+                const dx = node.x - player.x;
+                const dy = node.y - player.y;
+                const dist = Math.hypot(dx, dy);
+                if (dx > -40 && dist < 420 && dist < bestDist) {
+                    bestDist = dist;
+                    bestNode = node;
+                }
+            }
+            if (bestNode) {
+                player.attachedNode = bestNode;
+                player.ropeLength = Math.max(80, Math.min(260, bestDist * 0.92));
+                playWebShootSfx();
+                createParticles(bestNode.x, bestNode.y, '#ef4444', 6);
+            }
+        }
+
+        function releaseWeb() {
+            if (player.attachedNode) {
+                // Dodatkowe przyspieszenie przy puszczeniu w dobrym momencie
+                player.vx += 0.6;
+                player.vy -= 1.2;
+                player.attachedNode = null;
+            }
+        }
+
+        // Sterowanie (Mysz, Dotyk, Spacja)
+        function handleInputStart(e) {
+            if (e.target.closest('button') || e.target.closest('a')) return;
+            if (gameState !== 'PLAYING') return;
+            isHolding = true;
+            attachWeb();
+        }
+
+        function handleInputEnd() {
+            isHolding = false;
+            releaseWeb();
+        }
+
+        window.addEventListener('mousedown', handleInputStart);
+        window.addEventListener('mouseup', handleInputEnd);
+        window.addEventListener('touchstart', handleInputStart, { passive: true });
+        window.addEventListener('touchend', handleInputEnd);
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && !e.repeat) {
+                e.preventDefault();
+                if (gameState === 'PLAYING') {
+                    isHolding = true;
+                    attachWeb();
+                } else if (gameState === 'MENU') {
+                    startGame();
+                } else if (gameState === 'GAMEOVER') {
+                    startGame();
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'Space') {
+                isHolding = false;
+                releaseWeb();
+            }
+        });
+
+        async function startGame() {
+            await initAudio();
+            resetGame();
+            gameState = 'PLAYING';
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            gameOverScreen.classList.remove('flex');
+        }
+
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+
+        function triggerGameOver() {
+            gameState = 'GAMEOVER';
+            playGameOverSfx();
+            if (score > bestScore) {
+                bestScore = score;
+                localStorage.setItem('spiderman_bnd_best', bestScore.toString());
+                bestScoreDisplay.textContent = `${bestScore} m`;
+            }
+            finalScore.textContent = `${score} m`;
+            finalBestScore.textContent = `${bestScore} m`;
+            gameOverScreen.classList.remove('hidden');
+            gameOverScreen.classList.add('flex');
+        }
+
+        /**
+         * ==========================================
+         * 4. AKTUALIZACJA LOGIKI I RYSOWANIE
+         * ==========================================
+         */
+        function update() {
+            if (gameState !== 'PLAYING') return;
+
+            // Grawitacja
+            player.vy += GRAVITY;
+
+            // Fizyka bujania się na pajęczynie
+            if (player.attachedNode) {
+                const node = player.attachedNode;
+                const dx = player.x - node.x;
+                const dy = player.y - node.y;
+                const dist = Math.hypot(dx, dy);
+
+                if (dist > player.ropeLength) {
+                    const nx = dx / dist;
+                    const ny = dy / dist;
+
+                    // Przyciągnięcie do długości liny
+                    player.x = node.x + nx * player.ropeLength;
+                    player.y = node.y + ny * player.ropeLength;
+
+                    // Odbicie składowej prędkości radialnej
+                    const dot = player.vx * nx + player.vy * ny;
+                    if (dot > 0) {
+                        player.vx -= dot * nx;
+                        player.vy -= dot * ny;
+                    }
+                    // Lekki napęd do przodu podczas bujania
+                    player.vx += 0.14;
+                }
+            }
+
+            // Aktualizacja pozycji
+            player.x += player.vx;
+            player.y += player.vy;
+
+            // Ograniczenie maksymalnej prędkości
+            player.vx = Math.max(4.5, Math.min(18, player.vx));
+
+            // Ślad za bohaterem
+            player.trail.push({ x: player.x, y: player.y });
+            if (player.trail.length > 14) player.trail.shift();
+
+            // Kamera płynnie podąża za graczem
+            const targetCamX = player.x - width * 0.28;
+            cameraX += (targetCamX - cameraX) * 0.15;
+
+            // Generowanie nowych obiektów przed graczem
+            const lastBuilding = buildings[buildings.length - 1];
+            if (lastBuilding && lastBuilding.x < cameraX + width + 400) {
+                spawnBuilding(lastBuilding.x + lastBuilding.width + 15 + Math.random() * 40);
+            }
+            const lastNode = nodes[nodes.length - 1];
+            if (lastNode && lastNode.x < cameraX + width + 400) {
+                spawnNode(lastNode.x + 210 + Math.random() * 80);
+            }
+
+            // Usuwanie starych obiektów
+            buildings = buildings.filter(b => b.x + b.width > cameraX - 200);
+            nodes = nodes.filter(n => n.x > cameraX - 200);
+            tokens = tokens.filter(t => t.x > cameraX - 100 && !t.collected);
+
+            // Zbieranie tokenów
+            for (let t of tokens) {
+                t.pulse += 0.1;
+                const d = Math.hypot(player.x - t.x, player.y - t.y);
+                if (d < player.radius + 18) {
+                    t.collected = true;
+                    bonusScore += 15;
+                    playCoinSfx();
+                    createParticles(t.x, t.y, '#fbbf24', 12);
+                }
+            }
+
+            // Cząsteczki
+            for (let p of particles) {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= 0.03;
+            }
+            particles = particles.filter(p => p.life > 0);
+
+            // Wynik
+            const distScore = Math.floor(Math.max(0, player.x - 120) / 25);
+            score = distScore + bonusScore;
+            scoreDisplay.textContent = `${score} m`;
+
+            // Warunek przegranej (spadek poniżej ekranu)
+            if (player.y > height + 80) {
+                triggerGameOver();
+            }
+        }
+
+        function draw() {
+            const isDark = htmlEl.classList.contains('dark');
+
+            // Tło nieba (Brand New Day - wschód słońca / nocne miasto)
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+            if (isDark) {
+                skyGrad.addColorStop(0, '#0f172a');
+                skyGrad.addColorStop(0.6, '#1e293b');
+                skyGrad.addColorStop(1, '#311b3b'); // fioletowo-różowa łuna miasta
+            } else {
+                skyGrad.addColorStop(0, '#38bdf8');
+                skyGrad.addColorStop(0.65, '#bae6fd');
+                skyGrad.addColorStop(1, '#fed7aa'); // ciepły świt "Brand New Day"
+            }
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            // Słońce / Księżyc
+            ctx.beginPath();
+            ctx.arc(width * 0.78, height * 0.22, 48, 0, Math.PI * 2);
+            ctx.fillStyle = isDark ? 'rgba(241, 245, 249, 0.85)' : 'rgba(253, 224, 71, 0.9)';
+            ctx.fill();
+
+            ctx.save();
+            ctx.translate(-cameraX, 0);
+
+            // Rysowanie budynków
+            for (let b of buildings) {
+                const by = height - b.height;
+                ctx.fillStyle = isDark ? '#0b1120' : '#475569';
+                ctx.fillRect(b.x, by, b.width, b.height);
+
+                // Obramowanie dachu
+                ctx.fillStyle = isDark ? '#1e293b' : '#334155';
+                ctx.fillRect(b.x - 2, by, b.width + 4, 6);
+
+                // Okna
+                for (let w of b.windows) {
+                    if (isDark) {
+                        ctx.fillStyle = w.lit ? 'rgba(253, 224, 71, 0.7)' : 'rgba(30, 41, 59, 0.8)';
+                    } else {
+                        ctx.fillStyle = w.lit ? 'rgba(224, 242, 254, 0.65)' : 'rgba(51, 65, 85, 0.5)';
+                    }
+                    ctx.fillRect(b.x + w.cx, by + w.cy, 8, 12);
+                }
+            }
+
+            // Rysowanie punktów zaczepienia (Anchor nodes)
+            for (let n of nodes) {
+                // Poświata
+                ctx.beginPath();
+                ctx.arc(n.x, n.y, n.radius + 6, 0, Math.PI * 2);
+                ctx.fillStyle = isDark ? 'rgba(239, 68, 68, 0.25)' : 'rgba(220, 38, 38, 0.2)';
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(n.x, n.y, n.radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#dc2626';
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            // Rysowanie tokenów
+            for (let t of tokens) {
+                const r = 10 + Math.sin(t.pulse) * 2.5;
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, r, 0, Math.PI * 2);
+                ctx.fillStyle = '#fbbf24';
+                ctx.fill();
+                ctx.strokeStyle = '#b45309';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Symbol pajączka / gwiazdki w środku
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, 3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Rysowanie pajęczyny
+            if (player.attachedNode) {
+                ctx.beginPath();
+                ctx.moveTo(player.x, player.y);
+                ctx.lineTo(player.attachedNode.x, player.attachedNode.y);
+                ctx.strokeStyle = isDark ? '#f8fafc' : '#ffffff';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            }
+
+            // Rysowanie śladu (Trail)
+            if (player.trail.length > 1) {
+                ctx.beginPath();
+                ctx.moveTo(player.trail[0].x, player.trail[0].y);
+                for (let i = 1; i < player.trail.length; i++) {
+                    ctx.lineTo(player.trail[i].x, player.trail[i].y);
+                }
+                ctx.strokeStyle = 'rgba(239, 68, 68, 0.35)';
+                ctx.lineWidth = 6;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+            }
+
+            // Rysowanie bohatera (Stylizowany Spider-Man)
+            ctx.save();
+            ctx.translate(player.x, player.y);
+            const tilt = Math.atan2(player.vy, player.vx) * 0.5;
+            ctx.rotate(tilt);
+
+            // Ciało (Czerwony kombinezon)
+            ctx.beginPath();
+            ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+            ctx.fillStyle = '#dc2626';
+            ctx.fill();
+            ctx.strokeStyle = '#1e3a8a'; // granatowy akcent
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Charakterystyczne białe oczy
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.ellipse(5, -3, 5, 3, -0.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.restore();
+
+            // Rysowanie cząsteczek
+            for (let p of particles) {
+                ctx.globalAlpha = p.life;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            ctx.restore();
+        }
+
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Inicjalizacja podglądu miasta na ekranie startowym
+        window.onload = function () {
+            resetGame();
+            gameLoop();
+        };
+    </script>
+</body>
+</html>
